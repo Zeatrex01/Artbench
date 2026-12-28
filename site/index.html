@@ -3,10 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Artbench: the art side of your game, in one place</title>
-<meta name="description" content="Artbench reads your Unity or Godot 4 project and your art folder: what each asset is, what uses it, what nothing uses and what changed. Free for Windows.">
-<meta property="og:title" content="Artbench">
-<meta property="og:description" content="The art side of your game, in one place. A local tool for game artists: Unity, Blender, and your AI tools.">
+<title>Artbench · Game asset management for Unity and Godot 4</title>
+<meta name="description" content="Search models, textures and sounds, trace scene dependencies and review changes in Unity and Godot 4. Artbench runs locally on Windows and Linux.">
+<link rel="canonical" href="https://artbench.malik3d.page/">
+<meta name="theme-color" content="#161616">
+<meta property="og:url" content="https://artbench.malik3d.page/">
+<meta property="og:title" content="Artbench · The art side of your game, in one place">
+<meta property="og:description" content="Explore a sample catalog, trace assets to scenes and download Artbench for Windows and Linux.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Artbench","operatingSystem":"Windows, Linux","applicationCategory":"DeveloperApplication","softwareVersion":"{{VERSION}}","url":"https://artbench.malik3d.page/","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
 <meta property="og:image" content="https://artbench.malik3d.page/images/social.png">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
@@ -15,6 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,600..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="demo.css">
+<script defer src="js/crate.js"></script>
+<script defer src="js/demo.js"></script>
 <script>document.documentElement.classList.add("js");setTimeout(function () { if (!window.__artbench) document.documentElement.classList.remove("js"); }, 4000);</script>
 <script type="module" src="js/site.js"></script>
 </head>
@@ -25,13 +34,14 @@
     <svg viewBox="0 0 48 48" aria-hidden="true"><g opacity=".62"><path d="M11 42.5L20.6 25.1M27.4 25.1L37 42.5M15.4 35L32.6 35" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></g><path d="M7.3 22.8L40.7 22.8" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/><rect x="9" y="15.5" width="3.2" height="4.6" rx="1.1" fill="currentColor" opacity=".62"/><rect x="12.8" y="15.5" width="19.7" height="4.6" fill="currentColor"/><path d="M32.5 15.5L39 17.8L32.5 20.1z" fill="currentColor" opacity=".42"/><path d="M36.8 17L39 17.8L36.8 18.6z" fill="currentColor"/></svg>
     <span>Artbench</span>
   </a>
-  <nav>
+  <nav aria-label="Main">
+    <a href="#demo" class="try">Try it</a>
     <a href="#tour">Tour</a>
+    <a href="#engines">Engines</a>
     <a href="#blender">Blender</a>
     <a href="#ai">AI tools</a>
-    <a href="#install">Install</a>
     <a href="{{REPO}}">GitHub</a>
-    <a class="btn small" href="{{ZIP_URL}}">Download</a>
+    <a class="btn small" href="#install">Download</a>
   </nav>
   <div class="pencil" aria-hidden="true"><i></i></div>
 </header>
@@ -39,25 +49,37 @@
 <main>
   <section class="hero">
     <div class="mat" aria-hidden="true"></div>
+    <div class="pitch">
     <button class="lock" type="button" aria-label="Artbench (draw the logo again)">
       <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><g opacity=".62"><path d="M11 42.5L20.6 25.1M27.4 25.1L37 42.5M15.4 35L32.6 35" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></g><path d="M7.3 22.8L40.7 22.8" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"/><rect x="9" y="15.5" width="3.2" height="4.6" rx="1.1" fill="currentColor" opacity=".62"/><rect x="12.8" y="15.5" width="19.7" height="4.6" fill="currentColor"/><path d="M32.5 15.5L39 17.8L32.5 20.1z" fill="currentColor" opacity=".42"/><path d="M36.8 17L39 17.8L36.8 18.6z" fill="currentColor"/></svg>
       <span class="word"><i style="--i:0">A</i><i style="--i:1">r</i><i style="--i:2">t</i><i style="--i:3">b</i><i style="--i:4">e</i><i style="--i:5">n</i><i style="--i:6">c</i><i style="--i:7">h</i></span>
     </button>
-    <h1 class="rise">The art side of your game, <span class="hl">in one place.</span></h1>
-    <p class="lead rise">Artbench reads your Unity or Godot 4 project, and the art folder you keep beside it: what each asset is, what uses
-      it, what nothing uses, and what changed since you last looked. It runs on your computer.</p>
+    <h1 class="rise">The art side of<br> your game, <span class="hl">in one place.</span></h1>
+    <p class="lead rise">Find a file. See which scenes use it. Review what changed in your Unity or Godot 4 project, right on your computer.</p>
     <div class="cta rise">
-      <a class="btn" href="{{ZIP_URL}}">
+      <a class="btn" href="#install">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Download for Windows
+        Get Artbench
       </a>
       <a class="btn ghost" href="#film">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
-        Watch 47 seconds
+        Watch film · 47s
       </a>
     </div>
-    <p class="fine rise">Artbench {{VERSION}} · Windows 10/11, 64-bit · about 11 MB · nothing to install · free ·
-      <a href="{{REPO}}/releases/tag/{{TAG}}">release notes</a></p>
+    <p class="fine rise">Artbench {{VERSION}} · Windows &amp; Linux · <a href="{{REPO}}/releases/tag/{{TAG}}">Release notes</a></p>
+    </div>
+    <figure class="bench rise" hidden>
+      <div class="bench-head"><span>Crate.fbx</span><span>Sample model</span></div>
+      <canvas width="1140" height="910" aria-label="Rotate the sample crate" role="slider" aria-valuemin="0" aria-valuemax="359" aria-valuenow="32" tabindex="0"></canvas>
+      <figcaption><span>↔ Drag to rotate</span><button type="button" aria-pressed="false">Wireframe</button></figcaption>
+    </figure>
+  </section>
+
+  <section id="demo" class="sc">
+    <p class="kicker">Interactive catalog</p>
+    <h2>Where does this <span class="hl">texture end up?</span></h2>
+    <p class="intro">Select a file to see which scenes use it. Switch between Unity and Godot 4, or search for <code>door</code> to trace a sound instead.</p>
+    <div id="asset-demo"><p>Explore the <a href="#tour">six views in the product tour</a> or enable JavaScript to search the sample catalog.</p></div>
   </section>
 
   <section id="tour" class="tour sc">
@@ -77,13 +99,12 @@
       <div class="window">
         <figure class="view on">
           <div class="shot" style="--mx:-18.3%;--my:-3.9%">
-            <img src="shots/unused.webp" width="2400" height="1500" alt="The Unused view: six assets nothing in the project references">
+            <img src="shots/unused.webp" width="2400" height="1500" loading="lazy" alt="The Unused view: six assets nothing in the project references">
             <span class="tag" style="--x:81.1%;--y:20.3%" data-side="l"><span>Nothing references it</span></span>
             <span class="tag" style="--x:88.2%;--y:49.7%" data-side="bl"><span>A task is already on it</span></span>
             <span class="tag" style="--x:90.6%;--y:42.2%" data-side="bl"><span>Textures too, with their size</span></span>
           </div>
-          <figcaption>Assets nothing in the project references get their own list, apart from the ones code loads by
-            name. Check before you delete; Artbench never deletes anything itself.</figcaption>
+          <figcaption>Review unreferenced assets separately from files loaded by name. Browse up to 120 results at a time, then check references before removing anything.</figcaption>
         </figure>
         <figure class="view">
           <div class="shot" style="--mx:-53.3%;--my:-18.9%">
@@ -92,8 +113,7 @@
             <span class="tag" style="--x:74.2%;--y:75.4%" data-side="l"><span>What uses it</span></span>
             <span class="tag" style="--x:53.5%;--y:34.8%" data-side="b"><span>In use, used by 1</span></span>
           </div>
-          <figcaption>Every model, texture, material, prefab, scene, animation and sound, with previews, triangle counts
-            and texture sizes. Read from the project's own files; Unity doesn't have to be running.</figcaption>
+          <figcaption>Search by name, folder or file type. Save frequent queries, preview sounds and export every matching row as CSV.</figcaption>
         </figure>
         <figure class="view">
           <div class="shot" style="--mx:-23.3%;--my:0%">
@@ -101,8 +121,7 @@
             <span class="tag" style="--x:92.9%;--y:19.7%" data-side="bl"><span>The list starts again from here</span></span>
             <span class="tag" style="--x:24.3%;--y:39.4%" data-side="b"><span>Added, changed, moved, removed</span></span>
           </div>
-          <figcaption>After a pull, a branch switch or a teammate's work: what arrived, in one list. Assets are followed
-            by their id, so a moved file is one line.</figcaption>
+          <figcaption>See what changed after a pull or a branch switch. Artbench follows asset IDs, so a file move appears once.</figcaption>
         </figure>
         <figure class="view">
           <div class="shot" style="--mx:-56.5%;--my:-38.9%">
@@ -121,8 +140,7 @@
             <span class="tag" style="--x:33.8%;--y:55.9%" data-side="l"><span>.meta stays: references keep working</span></span>
             <span class="tag" style="--x:66.8%;--y:62.7%" data-side="r"><span>Nothing moves until you say so</span></span>
           </div>
-          <figcaption>Send a model to Unity, pull one back, or bring a Unity model into your folder: always with a plan,
-            file by file, that you confirm first.</figcaption>
+          <figcaption>Review each file before sending a model or pulling one back. Artbench flags conflicts and archives replaced files.</figcaption>
         </figure>
         <figure class="view">
           <div class="shot" style="--mx:-13.3%;--my:-18.9%">
@@ -140,10 +158,27 @@
 
   <section class="specs sc" aria-label="At a glance">
     <div><b>Local</b><span>runs on your computer; nothing is uploaded</span></div>
-    <div><b>11 MB</b><span>Python inside, nothing to install</span></div>
+    <div><b>Godot 4</b><span>scene snapshots and Web export checks</span></div>
     <div><b>Unity</b><span>read from its own text files</span></div>
     <div><b>Blender 4.2+</b><span>previews, triangles, the notes add-on</span></div>
     <div><b>MCP</b><span>Claude Code, Gemini CLI, Codex</span></div>
+  </section>
+
+  <section id="engines" class="sc">
+    <p class="kicker">Project support</p>
+    <h2>Start with the files <span class="hl">you already have.</span></h2>
+    <div class="engine-list">
+      <article><h3>Godot 4</h3>
+        <p>Open the folder with <code>project.godot</code>. Follow references between resources and scenes. Use the optional editor plugin to inspect the active scene.</p>
+        <a href="{{REPO}}/blob/{{TAG}}/godot_addon/README.md">Set up the editor plugin ↗</a></article>
+      <article><h3>Unity</h3>
+        <p>Open the project root. Artbench reads text assets and their metadata, so you can trace a texture through a material and prefab to a scene with Unity closed.</p>
+        <a href="#tour">Explore the Unity tour ↑</a></article>
+      <article><h3>Godot Web</h3>
+        <p>Check a local export for missing files and size mismatches before uploading. Then test the hosted build in a browser to confirm it runs.</p>
+        <a href="{{REPO}}/blob/{{TAG}}/README.md#status">Read the export guide ↗</a></article>
+    </div>
+    <p class="caution">References loaded dynamically by code may be missing. Check an asset in your project before removing it.</p>
   </section>
 
   <section id="blender" class="split sc">
@@ -198,14 +233,19 @@
   </section>
 
   <section id="install" class="install sc">
-    <p class="kicker">Install</p>
-    <h2>Three steps, <span class="hl">no installer</span></h2>
+    <p class="kicker">Artbench {{VERSION}}</p>
+    <h2>Download <span class="hl">Artbench</span></h2>
+    <p class="intro">Python is included. Choose your platform and extract the archive outside your game project.</p>
+    <div class="packages">
+      <a href="{{ZIP_URL}}"><b>Windows x64</b><span>ZIP ↓</span></a>
+      <a href="{{REPO}}/releases/download/{{TAG}}/Artbench-{{VERSION}}-linux-x64.tar.gz"><b>Linux x64</b><span>TAR.GZ ↓</span></a>
+      <a href="{{REPO}}/releases/download/{{TAG}}/Artbench-{{VERSION}}-linux-arm64.tar.gz"><b>Linux ARM64</b><span>TAR.GZ ↓</span></a>
+    </div>
+    <p class="integrity"><a href="{{REPO}}/releases/download/{{TAG}}/SHA256SUMS">SHA-256 checksums</a> · <a href="{{REPO}}/releases/tag/{{TAG}}">Release notes</a></p>
     <ol class="steps">
-      <li><b>1</b><div><a href="{{ZIP_URL}}">Download Artbench {{VERSION}} for Windows</a> and unzip it anywhere, but not
-        inside a game project.</div></li>
-      <li><b>2</b><div>Double-click <code>Artbench.bat</code>. If Windows SmartScreen warns you, choose More info, then
-        Run anyway.</div></li>
-      <li><b>3</b><div>Open <strong>Projects</strong> and pick your Unity or Godot 4 project, and your art folder if you have one.</div></li>
+      <li><b>1</b><div>On Windows, open <code>Artbench.bat</code>. On GNU/Linux with glibc, run <code>./Artbench.sh</code>.</div></li>
+      <li><b>2</b><div>In <strong>Projects</strong>, select your Unity or Godot 4 project folder. Add a separate art folder if you have one.</div></li>
+      <li><b>3</b><div>Open the catalog and select an asset to see its preview, dependencies and usage.</div></li>
     </ol>
     <div class="cols">
       <div>
@@ -220,17 +260,7 @@
         <p>Settings stay in the Artbench folder. To remove it, delete the folder; nothing else is installed.</p>
       </div>
     </div>
-    <div class="cta again"><a class="btn" href="{{ZIP_URL}}">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      Download Artbench {{VERSION}}</a></div>
-  </section>
-
-  <section class="tr sc">
-    <h2>GNU/Linux</h2>
-    <p>Download Artbench for <a href="{{REPO}}/releases/download/{{TAG}}/Artbench-{{VERSION}}-linux-x64.tar.gz">x64</a>
-      or <a href="{{REPO}}/releases/download/{{TAG}}/Artbench-{{VERSION}}-linux-arm64.tar.gz">ARM64</a>.
-      Extract the archive outside your game project and run <code>./Artbench.sh</code>. Requires glibc.</p>
-    <p>Artbench starts in English. <a href="{{REPO}}/blob/main/README_TR.md" hreflang="tr">Turkish guide</a></p>
+    <p class="integrity">Artbench starts in English. <a href="{{REPO}}/blob/{{TAG}}/README_TR.md" hreflang="tr">Turkish guide</a></p>
   </section>
 </main>
 

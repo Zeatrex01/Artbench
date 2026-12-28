@@ -65,7 +65,12 @@ const queue = () => { if (!queued) { queued = true; requestAnimationFrame(onScro
 const tour = $('#tour'), pin = $('.tour-pin'), tabs = $$('.tabs button'), views = $$('.view'), typed = $('.typed'), win = $('.window');
 let current = -1, token = 0;
 
-function markTab(i) { tabs.forEach((b, j) => { b.setAttribute('aria-selected', String(j === i)); b.tabIndex = j === i ? 0 : -1; }); }
+function markTab(i) { tabs.forEach((b, j) => { b.setAttribute('aria-selected', String(j === i)); b.tabIndex = j === i ? 0 : -1; });
+  const tab = tabs[i], strip = tab.parentElement;
+  const box = tab.getBoundingClientRect(), bounds = strip.getBoundingClientRect();
+  if (box.left < bounds.left) strip.scrollLeft += box.left - bounds.left;
+  if (box.right > bounds.right) strip.scrollLeft += box.right - bounds.right;
+}
 function showView(i) {
   views.forEach((v, j) => { v.classList.toggle('on', j === i); v.classList.remove('tags'); });
   win.classList.remove('asking');
