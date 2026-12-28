@@ -1,13 +1,15 @@
 """Builds the portable Artbench: a folder with its own Python (nothing to install), zipped. On Windows python.org's
 embeddable zip and Artbench.bat; on a Mac python-build-standalone's relocatable Python (pinned by address and SHA-256,
 trimmed of what Artbench never uses) and Artbench.command. Double-clicking the launcher opens Artbench in a window of
-its own; settings are written inside the folder, so it travels whole. A build tool, not part of the package; both are
-built on any system (the Mac one needs no Mac).
+its own; settings are written inside the folder, so it travels whole. A build tool, not part of the package; Linux uses a GNU build
+with a shell launcher and Tk. The target platform need not be the build host.
 
     python tools/build_portable.py                          # Windows: downloads the embeddable Python once
     python tools/build_portable.py --python-zip embed.zip   # an embeddable zip you already have
     python tools/build_portable.py --target mac-arm64       # a Mac with Apple silicon (M1 and later)
     python tools/build_portable.py --target mac-x64         # a Mac with an Intel chip
+    python tools/build_portable.py --target linux-x64       # GNU/Linux on Intel or AMD
+    python tools/build_portable.py --target linux-arm64     # GNU/Linux on ARM64
     python tools/build_portable.py --menu                   # pick in the terminal (Build.bat with nothing given)
 """
 import argparse
@@ -49,6 +51,10 @@ LAUNCHERS = {
 PBS_TAG = "20250409"
 MAC_PYTHON = {"arm64": ("aarch64-apple-darwin", "2d6477ecd10191675b7e7979e4b9e811fef36833ef3a7f3aa445eec305ce59a2"),
               "x64": ("x86_64-apple-darwin", "d0d51fa22c0e99b58de1b1b4baeca467d6fd0a1424c7509ea280c0796306c481")}
+LINUX_PYTHON = {
+    "x64": ("x86_64-unknown-linux-gnu", "8c59b9ac6bff2dc3934181d7bc82594f9f59a613afed8d72c9e89d7194e790ee"),
+    "arm64": ("aarch64-unknown-linux-gnu", "e1f450b77b81a250411855bb5e5cbd0f0acbc9ad46b5ea97f224452831bb3276"),
+}
 MAC_CHIPS = {"arm64": ("Apple silicon", "a Mac with Apple silicon (M1 and later)"),
              "x64": ("Intel", "a Mac with an Intel chip")}
 # Parts of the Python Artbench never uses (Tk: the folder dialog is macOS's own; pip, tests, headers, manuals).
@@ -84,19 +90,31 @@ def _fetch(url, path):
 
 
 def download_mac(arch, cache_dir, fetch=_fetch):
-    """The Mac Python for `arch`, downloaded once into `cache_dir` and checked against its pinned SHA-256 (ValueError,
-    and nothing kept, when it differs)."""
+    return _verified(mac_url(arch), MAC_PYTHON[arch][1], cache_dir, fetch)
+
+
+def download_linux(arch, cache_dir, fetch=_fetch):
+    triple, expected = LINUX_PYTHON[arch]
+    url = (f"https://github.com/astral-sh/python-build-standalone/releases/download/{PBS_TAG}/"
+           f"cpython-{PYTHON_VERSION}+{PBS_TAG}-{triple}-install_only_stripped.tar.gz")
+    return _verified(url, expected, cache_dir, fetch)
+
+
+def _verified(url, expected, cache_dir, fetch):
+    """Check both fresh and cached standalone runtimes before unpacking."""
     os.makedirs(cache_dir, exist_ok=True)
-    url, expected = mac_url(arch), MAC_PYTHON[arch][1]
     path = os.path.join(cache_dir, url.rsplit("/", 1)[1])
-    if not os.path.isfile(path):
-        fetch(url, path + ".part")
-        with open(path + ".part", "rb") as f:
-            got = hashlib.sha256(f.read()).hexdigest()
-        if got != expected:
-            os.remove(path + ".part")
-            raise ValueError(f"{url} has SHA-256 {got}, not the pinned {expected}")
-        os.replace(path + ".part", path)
+    source = path if os.path.isfile(path) else path + ".part"
+    if source != path:
+        fetch(url.replace("+", "%2B"), source)
+    with open(source, "rb") as f:
+        got = hashlib.file_digest(f, "sha256").hexdigest()
+    if got != expected:
+        if source != path:
+            os.remove(source)
+        raise ValueError(f"{url} has SHA-256 {got}, not the pinned {expected}")
+    if source != path:
+        os.replace(source, path)
     return path
 
 
@@ -144,6 +162,8 @@ def _package(top, files, user_files, newline, words=None):
     from artbench import cli
     shutil.copytree(os.path.join(ROOT, "artbench"), os.path.join(top, "artbench"), ignore=SKIP)
     shutil.copytree(os.path.join(ROOT, "blender_addon"), os.path.join(top, "blender_addon"), ignore=SKIP)
+    shutil.copytree(os.path.join(ROOT, "godot_addon"), os.path.join(top, "godot_addon"), ignore=SKIP)
+    shutil.copy2(os.path.join(ROOT, "tools", "check_godot_web.py"), os.path.join(top, "check_godot_web.py"))
     cli.main(["addon", os.path.join(top, "blender_addon", "artbench_bridge.zip")], out=io.StringIO())
     for name in files:
         shutil.copy2(os.path.join(ROOT, name), os.path.join(top, name))
@@ -222,7 +242,40 @@ def build_mac(out_zip, python_tar, arch, log=sys.stdout):
     return out_zip
 
 
-TARGETS = [("windows", "Windows (x64)"), ("mac-arm64", "macOS, Apple silicon (M1 and later)"), ("mac-x64", "macOS, Intel")]
+def build_linux(out_tar, python_tar, arch, log=sys.stdout):
+    """Bundle CPython and Tk for the native folder picker. tar keeps Unix execution permissions."""
+    with tempfile.TemporaryDirectory() as tmp:
+        top = os.path.join(tmp, TOP)
+        with tarfile.open(python_tar) as archive:
+            archive.extractall(top, filter="data")
+        # Keep Tcl and Tk on Linux, where the picker uses tkinter.
+        for pattern in ("include", "share", "lib/pkgconfig", "lib/python3.12/test", "lib/python3.12/idlelib",
+                        "lib/python3.12/ensurepip", "lib/python3.12/site-packages/pip*", "bin/pip*", "bin/idle*"):
+            for path in glob.glob(os.path.join(top, "python", *pattern.split("/"))):
+                if os.path.isdir(path) and not os.path.islink(path):
+                    shutil.rmtree(path)
+                else:
+                    os.remove(path)
+        _package(top, [n for n in FILES if not n.endswith(".bat")],
+                 {**USER_FILES, "README.txt": os.path.join("tools", "portable", "README-linux.txt"),
+                  "Artbench.sh": os.path.join("tools", "portable", "Artbench.sh")},
+                 "\n", {"arch": arch})
+        _check_imports(top)
+        os.makedirs(os.path.dirname(os.path.abspath(out_tar)), exist_ok=True)
+
+        def permissions(info):
+            if info.name in ("Artbench/Artbench.sh", "Artbench/python/bin/python3.12"):
+                info.mode = 0o755
+            return info
+
+        with tarfile.open(out_tar, "w:gz", compresslevel=6) as archive:
+            archive.add(top, arcname=TOP, filter=permissions)
+    log.write(f"Wrote {out_tar} for GNU/Linux {arch}. Extract and run ./Artbench/Artbench.sh.\n")
+    return out_tar
+
+
+TARGETS = [("windows", "Windows (x64)"), ("mac-arm64", "macOS, Apple silicon (M1 and later)"), ("mac-x64", "macOS, Intel"),
+           ("linux-x64", "Linux (GNU x64)"), ("linux-arm64", "Linux (GNU arm64)")]
 
 
 def choose(ask=input, out=sys.stdout):
@@ -243,8 +296,12 @@ def choose(ask=input, out=sys.stdout):
 
 
 def build_target(target, out=None):
-    """Builds one download (its Python downloaded once into dist/cache); its zip."""
+    """Builds one download (its Python downloaded once into dist/cache); its archive."""
     cache = os.path.join(ROOT, "dist", "cache")
+    if target.startswith("linux-"):
+        arch = target[len("linux-"):]
+        path = out or os.path.join(ROOT, "dist", f"Artbench-{__version__}-linux-{arch}.tar.gz")
+        return build_linux(path, download_linux(arch, cache), arch)
     if target.startswith("mac-"):
         arch = target[len("mac-"):]
         return build_mac(out or mac_out(arch), download_mac(arch, cache), arch)
@@ -264,15 +321,15 @@ def menu(ask=input, out=sys.stdout):
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="python tools/build_portable.py")
-    p.add_argument("--target", choices=["windows", "mac-arm64", "mac-x64"], default="windows")
+    p.add_argument("--target", choices=list(dict(TARGETS)), default="windows")
     p.add_argument("--python-zip", help="Windows: an embeddable Python zip you already have (else it is downloaded)")
-    p.add_argument("--python-version", default=PYTHON_VERSION, help="Windows only; the Mac Python is pinned")
+    p.add_argument("--python-version", default=PYTHON_VERSION, help="Windows only; the Linux and Mac runtimes are pinned")
     p.add_argument("--out", default=None)
     p.add_argument("--menu", action="store_true", help="pick the downloads to build in the terminal")
     a = p.parse_args(argv)
     if a.menu:
         return menu()
-    if a.target.startswith("mac-") or not a.python_zip and a.python_version == PYTHON_VERSION:
+    if a.target != "windows" or not a.python_zip and a.python_version == PYTHON_VERSION:
         build_target(a.target, a.out)
         return 0
     python_zip = a.python_zip or download(a.python_version, os.path.join(ROOT, "dist", "cache"))

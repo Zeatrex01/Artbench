@@ -26,6 +26,8 @@ def find(cfg, item_id):
 def projects():
     return [{"id": c.get("id"), "name": c.get("name", c.get("id")), "error": c.get("error"), "config_path": c.get("config_path"),
              "mode": c.get("mode"), "github_account": c.get("github_account"),
+             **({"godot_root": engines.content_root(c)} if not c.get("error") and c.get("engine_root")
+                and str(c.get("engine")).strip().lower() == "godot" else {}),
              **({} if c.get("error") else asset_meta.performance(c))} for c in config.projects()]
 
 
@@ -118,6 +120,35 @@ def _live(cfg, board):
         if live:
             t["live"] = live
     return board
+
+
+AUDIO_LIMIT = 16 << 20
+AUDIO_TYPES = {".wav": "audio/wav", ".ogg": "audio/ogg", ".mp3": "audio/mpeg"}
+
+
+def audio(cfg, asset_id):
+    """Return a small local sound by exact project asset id. Never accept an arbitrary file path."""
+    if not config.is_project_mode(cfg):
+        raise NotFound("project catalog required")
+    adapter = engines.of(cfg)
+    dump = engines.dump(cfg) or {}
+    rel = next((e["path"] for e in dump.get("assets", {}).values()
+                if e["kind"] == "audio" and "engine:" + e["path"] == asset_id), None)
+    if not rel:
+        raise NotFound("unknown audio asset")
+    root = os.path.realpath(adapter.content_root(cfg))
+    path = os.path.realpath(adapter.from_engine_path(cfg, adapter.prefix + rel))
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        if ext in AUDIO_TYPES and os.path.commonpath([root, path]) == root and os.path.isfile(path):
+            with open(path, "rb") as f:
+                if 0 < os.fstat(f.fileno()).st_size <= AUDIO_LIMIT:
+                    data = f.read(AUDIO_LIMIT + 1)
+                    if 0 < len(data) <= AUDIO_LIMIT:
+                        return data, AUDIO_TYPES[ext]
+    except (OSError, ValueError):
+        pass
+    raise NotFound("audio preview unavailable")
 
 
 def thumb(cfg, path):

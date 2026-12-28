@@ -9,24 +9,27 @@ import { $, $$, esc, emptyState, callout, fmtTime } from './ui.js';
 import { S, KIND, SYNC, actions, isProject, underPrefix, enginePrefix } from './state.js';
 import { KIND_ORDER, kindIcon, rowVisual } from './catalog.js';
 
-let loading = false;
+let loading = null;
 
 /** Loads the inventory for the open project into S.scenes; re-renders when it changed. */
 export async function loadScenes() {
-  if (loading || !S.project) return;
-  loading = true;
+  const project = S.project;
+  if (loading === project || !project) return;
+  loading = project;
   try {
-    const r = await api.get('/api/v1/scene_inventory', { project: S.project });
+    const r = await api.get('/api/v1/scene_inventory', { project });
+    if (project !== S.project) return;
     const before = JSON.stringify([S.scenes, S.scenesError]);
     S.scenes = r.result;
     S.scenesError = null;
     if (JSON.stringify([S.scenes, S.scenesError]) !== before && S.view === 'scenes') actions.render();
   } catch (e) {
+    if (project !== S.project) return;
     const changed = S.scenesError !== e.message;
     S.scenes = []; S.scenesError = e.message;  // shown in the view; the next poll tries again
     if (changed && S.view === 'scenes') actions.render();
   }
-  finally { loading = false; }
+  finally { if (loading === project) loading = null; }
 }
 
 const name = path => path.split('/').pop();

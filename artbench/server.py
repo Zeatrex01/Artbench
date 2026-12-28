@@ -155,6 +155,16 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(page.reference_graph(page.project(q["project"][0])))
             elif u.path == "/api/tasks":
                 self._json(page.task_list(page.project(q["project"][0]), archived=q.get("archived", ["0"])[0] == "1"))
+            elif u.path == "/api/audio":
+                with _lock:
+                    body, ctype = page.audio(page.project(q["project"][0]), q["id"][0])
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.end_headers()
+                self.wfile.write(body)
             elif u.path == "/api/thumb":
                 # A preview (model render, texture image); 202 while Blender renders it, 404 if it cannot.
                 state, png, ctype = page.thumb(page.project(q["project"][0]), q.get("path", [None])[0])

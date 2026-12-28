@@ -1,10 +1,10 @@
 // Boot, polling and routing. Views render into #view; the inspector follows the selection.
 import { api } from './api.js';
 import { icon } from './icons.js';
-import { $, $$, hashOf, prefs, toast, emptyState } from './ui.js';
+import { $, $$, esc, hashOf, prefs, toast, emptyState } from './ui.js';
 import { t } from './i18n.js';
 import { S, actions, assetsRootOf, counts, filteredItems, findEntry, homeView, isProject, viewsFor } from './state.js';
-import { viewCatalog, viewUnused, bindCatalog, filteredAssets, pcounts } from './catalog.js';
+import { viewCatalog, viewUnused, bindCatalog, catalogResults, filteredAssets, pcounts } from './catalog.js';
 import { clearThumbs, observeThumbs } from './thumbs.js';
 import { renderSidebar, renderStamps } from './sidebar.js';
 import { viewLibrary, bindCommon } from './library.js';
@@ -85,25 +85,102 @@ function render() {
   renderSidebar(); renderTopbar(); renderView(); renderInspector();
 }
 
+// A temporary drawer keeps navigation available without shrinking the catalog.
+const compact = matchMedia('(max-width: 900px)');
+function drawer(open) {
+  const active = open && compact.matches, button = $('#navOpen');
+  $('#navClose').hidden = $('#navShade').hidden = !active;
+  $('#sidebar').classList.toggle('shown', active);
+  $('#main').inert = active;
+  button?.setAttribute('aria-expanded', String(active));
+  if (active) $('#navClose').focus();
+  else if (compact.matches && !isProjectsOpen()) button?.focus();
+}
+compact.addEventListener('change', () => drawer(false));
+$('#navClose').innerHTML = icon('x');
+$('#navClose').onclick = $('#navShade').onclick = () => drawer(false);
+$('#sidebar').addEventListener('click', e => {
+  if (!$('#navClose').hidden && e.target.closest('.nav a, .node, .pill, #sideConnect, #openProjects, .sign')) drawer(false);
+});
+$('#sidebar').addEventListener('change', e => {
+  if (e.target.id === 'projSel' && !$('#navClose').hidden) drawer(false);
+});
+// A refresh or a page change replaces the container, invalidating the cached markup.
+const lastResults = new WeakMap();
 function renderTopbar() {
   const v = viewsFor().find(x => x[0] === S.view) || viewsFor()[0];
   const c = counts(), pc = isProject() ? pcounts() : null;
   const cnt = isProject()
-    ? { marked: Object.keys(S.data.marks || {}).length, catalog: `${filteredAssets().length} / ${pc.total}`, unused: pc.unreferenced + pc.byName, placeholders: pc.placeholders, tasks: S.tasks.length, layout: S.data.layout?.enabled ? c.layout : null, changes: pc.changes, scenes: S.scenes?.length, checks: S.checks?.std?.total, archive: S.archived?.length }[S.view]
+    ? { marked: Object.keys(S.data.marks || {}).length, catalog: S.view === 'catalog' ? `${filteredAssets().length} / ${pc.total}` : null, unused: pc.unreferenced + pc.byName, placeholders: pc.placeholders, tasks: S.tasks.length, layout: S.data.layout?.enabled ? c.layout : null, changes: pc.changes, scenes: S.scenes?.length, checks: S.checks?.std?.total, archive: S.archived?.length }[S.view]
     : { marked: Object.keys(S.data.marks || {}).length, library: `${filteredItems().length} / ${c.models}`, engine: c.engine, placeholders: c.placeholders, tasks: S.tasks.length, layout: S.data.layout?.enabled ? c.layout : null, blends: c.blends, changes: c.changes, history: S.history.length, unsorted: c.unsorted, scenes: S.scenes?.length, checks: S.checks?.std?.total, archive: S.archived?.length }[S.view];
   const searchable = ['library', 'engine', 'placeholders', 'blends', 'catalog', 'unused'].includes(S.view);
-  $('#topbar').innerHTML = `<h2>${icon(v[2])} ${t(v[1])} ${cnt != null ? `<span class="cnt">${cnt}</span>` : ''}</h2><div class="grow"></div>
-    ${searchable ? `<div class="search">${icon('search')}<input type="text" id="search" placeholder="${t(isProject() ? 'app.searchPlaceholderProject' : 'app.searchPlaceholder')}" value="${S.search.replace(/"/g, '&quot;')}"><kbd>/</kbd></div>` : ''}
+  $('#navClose').setAttribute('aria-label', t('ui.close'));
+  $('#topbar').innerHTML = `<button class="btn icon" id="navOpen" aria-label="${t('app.nav')}" aria-controls="sidebar" aria-expanded="${!$('#navClose').hidden}">${icon('list')}</button><h2>${icon(v[2])} ${t(v[1])} ${cnt != null ? `<span class="cnt">${cnt}</span>` : ''}</h2><div class="grow"></div>
+    ${searchable ? `<div class="search">${icon('search')}<input type="text" id="search" placeholder="${t(isProject() ? 'app.searchPlaceholderProject' : 'app.searchPlaceholder')}" value="${esc(S.search)}"><kbd>/</kbd></div>` : ''}
+    ${S.view === 'catalog' ? `<div class="saved"><button class="btn icon" id="queries" aria-expanded="false" aria-controls="savedMenu" title="${t('cat.queries')}" aria-label="${t('cat.queries')}">${icon('star')}</button><div id="savedMenu" hidden></div></div>` : ''}
     ${S.view === 'library' ? `<div class="seg"><button class="${S.listMode === 'grid' ? 'on' : ''}" data-mode="grid" title="${t('app.gallery')}">${icon('grid')}</button><button class="${S.listMode === 'list' ? 'on' : ''}" data-mode="list" title="${t('app.list')}">${icon('list')}</button></div>` : ''}
     <button class="btn icon" id="refreshBtn" title="${t('app.refreshTitle')}">${icon('refresh')}</button>`;
+  $('#navOpen').onclick = () => drawer(true);
   const s = $('#search'); if (s) s.oninput = () => {
-    S.search = s.value; renderView(); const h = $('#topbar h2 .cnt');
+    S.search = s.value;
+    const results = S.view === 'catalog' && $('#catResults'), h = $('#topbar h2 .cnt');
+    if (results) {
+      // Preserve folder options and controls while typing. Only replace the current page.
+      const list = filteredAssets(), html = catalogResults(list);
+      // Reset before changing the DOM to avoid a synchronous layout. Keep loaded previews
+      // when successive keystrokes produce the same visible rows and controls.
+      $('#view').scrollTop = 0;
+      if (lastResults.get(results) !== html) {
+        results.innerHTML = html;
+        observeThumbs(results); bindCommon(results); bindCatalog(results); bindPicks(results);
+        lastResults.set(results, html.length <= 524288 ? html : null);
+      }
+      const count = `${list.length} / ${pc.total}`;
+      if (h && h.textContent !== count) h.textContent = count;
+    } else {
+      renderView();
+      $('#view').scrollTop = 0;
+    }
     if (h && S.view === 'library') h.textContent = `${filteredItems().length} / ${c.models}`;
-    if (h && S.view === 'catalog') h.textContent = `${filteredAssets().length} / ${pc.total}`;
   };
+  if ($('#queries')) bindQueries(s);
   $$('[data-mode]').forEach(b => b.onclick = () => { S.listMode = b.dataset.mode; prefs.set('listMode', S.listMode); renderTopbar(); renderView(); });
   $('#refreshBtn').onclick = async () => { const b = $('#refreshBtn'); b.disabled = true; await refresh(true); b.disabled = false; toast(t('app.refreshed'), 'ok'); };
 }
+
+// Explicitly saved query text only. No automatic history or writes to project folders.
+function bindQueries(input) {
+  const key = 'queries.' + S.project, menu = $('#savedMenu'), toggle = $('#queries');
+  const stored = prefs.get(key, []);
+  let saved = Array.isArray(stored) ? stored.filter(q => typeof q === 'string').slice(0, 12) : [];
+  function close() { menu.hidden = true; toggle.setAttribute('aria-expanded', 'false'); }
+  function show() {
+    const query = input.value.trim();
+    menu.innerHTML = `<div class="label">${t('cat.queries')} · ${saved.length}/12</div>
+      <button id="saveQuery" class="btn" ${!query || saved.includes(query) || saved.length >= 12 ? 'disabled' : ''}>${icon('plus')}${t('cat.saveQuery')}</button>
+      ${saved.map((q, i) => `<div class="row"><button class="btn ellip" data-recall="${i}" title="${esc(q)}">${esc(q)}</button>
+        <button class="btn icon sm" data-forget="${i}" aria-label="${t('cat.forget')} · ${esc(q)}">${icon('x')}</button></div>`).join('')}`;
+    menu.hidden = false; toggle.setAttribute('aria-expanded', 'true');
+    const update = next => {
+      prefs.set(key, next);
+      if (JSON.stringify(prefs.get(key, null)) !== JSON.stringify(next)) return toast(t('cat.storeError'));
+      saved = next; show(); toggle.focus();
+    };
+    $('#saveQuery').onclick = () => update([query, ...saved]);
+    $$('[data-forget]', menu).forEach(b => b.onclick = () => update(saved.filter((_, i) => i !== +b.dataset.forget)));
+    $$('[data-recall]', menu).forEach(b => b.onclick = () => {
+      input.value = saved[b.dataset.recall]; close(); input.oninput(); input.focus();
+    });
+  }
+  toggle.onclick = () => menu.hidden ? show() : close();
+  toggle.parentElement.onkeydown = e => {
+    if (e.key === 'Escape') { e.stopPropagation(); close(); toggle.focus(); }
+  };
+  toggle.parentElement.addEventListener('focusout', e => { if (e.relatedTarget && !toggle.parentElement.contains(e.relatedTarget)) close(); });
+}
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('.saved') && $('#savedMenu')?.hidden === false) $('#queries').click();
+});
 
 function renderView() {
   const el = $('#view');
@@ -124,7 +201,7 @@ function renderView() {
 }
 
 function setView(view) { S.view = view; prefs.set('view', view); S.search = ''; render(); }
-function switchProject(id) { S.picked.clear(); S.project = id; prefs.set('project', id); S.data = null; S.catFilters = { kind: null, usage: null, folder: null, mark: null, tag: null }; S.markTag = null; S.graph = null; S.scenes = null; S.scenesError = null; S.checks = null; S.checkRule = null; S.archived = null; S.taskArchive = null; S.taskArchiveOpen = false; S.engineStatus = null; S.selected = null; S.hashes = {}; clearThumbs(); render(); refresh(); }
+function switchProject(id) { S.search = ""; S.picked.clear(); S.project = id; prefs.set('project', id); S.data = null; S.catFilters = { kind: null, usage: null, folder: null, mark: null, tag: null }; S.markTag = null; S.graph = null; S.scenes = null; S.scenesError = null; S.checks = null; S.checkRule = null; S.archived = null; S.taskArchive = null; S.taskArchiveOpen = false; S.engineStatus = null; S.selected = null; S.hashes = {}; clearThumbs(); render(); refresh(); }
 function select(id, jump = false) {
   S.selected = (S.selected === id && !jump) ? null : id;
   if (jump && S.selected && isProject()) {
@@ -142,6 +219,10 @@ function select(id, jump = false) {
 Object.assign(actions, { setView, select, refresh, switchProject, openProjects, closeProjects, render, renderView, renderInspector, loadProjects });
 
 document.addEventListener('keydown', e => {
+  if (!$('#navClose').hidden) {
+    if (e.key === 'Escape') drawer(false);
+    return;
+  }
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   if (e.key === '/' && !typing) { const s = $('#search'); if (s) { e.preventDefault(); s.focus(); s.select(); } }
   if (e.key === 'Escape' && $('#modal').hidden && isProjectsOpen()) { closeProjects(); return; }

@@ -38,8 +38,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG=$(gh release list --limit 1 --exclude-drafts --json tagName -q '.[0].tagName')
+          TAG=$(gh release list --limit 1 --exclude-drafts --exclude-pre-releases --json tagName -q '.[0].tagName')
           if [ -z "$TAG" ]; then echo "No published release yet: nothing to download." >&2; exit 1; fi
+          if [ "$TAG" != "v$(python -c 'import artbench; print(artbench.__version__)')" ]; then
+            git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+            git checkout --detach "refs/tags/$TAG"
+          fi
           python tools/build_site.py _site --tag "$TAG"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

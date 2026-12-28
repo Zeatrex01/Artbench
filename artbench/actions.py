@@ -158,7 +158,7 @@ def archived(cfg):
 
 
 def archive_plan(cfg, assets, ids):
-    """{dest, archive: [{id, path, files, warn?}], blocked: [{id, reason: used | in_build | unknown, ...}]} for the
+    """{dest, archive: [{id, path, files, warn?}], blocked: [{id, reason: used | in_build | unknown | unverified, ...}]} for the
     catalog entries `assets`. Only what nothing uses can go; one loaded by name (Resources) goes with a warning."""
     ids = [i for i in (ids or []) if i]
     if not ids:
@@ -177,6 +177,9 @@ def archive_plan(cfg, assets, ids):
             continue
         if a.get("in_build"):
             out["blocked"].append({"id": asset_id, "path": a["path"], "reason": "in_build"})
+            continue
+        if a.get("usage") == "unknown":
+            out["blocked"].append({"id": asset_id, "path": a["path"], "reason": "unverified"})
             continue
         path = adapter.from_engine_path(cfg, a["path"])
         files = [a["path"]] + [a["path"] + s[len(path):] for s in adapter.sidecars(path) if os.path.exists(s)]

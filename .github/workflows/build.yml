@@ -1,6 +1,4 @@
-# The public repository's CI: at every push to main and every pull request, build the Windows download on Windows,
-# start it with its own (embeddable) Python and check that it answers; the zip is kept as an artifact of the run.
-# (The test suite runs in the development repository.)
+# Build the Windows and GNU/Linux downloads and smoke-test their bundled runtimes.
 name: build
 
 on:
@@ -20,11 +18,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Build the portable folder
-        run: python tools/build_portable.py
+        run: python tools/build_portable.py --out dist/Artbench-windows-x64.zip
       - name: Start it with its own Python and ask it
         shell: pwsh
         run: |
-          $zip = Get-ChildItem dist/Artbench-*-windows-x64.zip | Select-Object -First 1
+          $zip = Get-ChildItem dist/Artbench-windows-x64.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP/p"
           $app = "$env:RUNNER_TEMP/p/Artbench"
           & "$app/python/python.exe" -c "import artbench.server, artbench.mcp_server, artbench.cli, artbench.app_window; print('imports ok')"
@@ -44,4 +42,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Artbench-windows-x64
-          path: dist/Artbench-*-windows-x64.zip
+          path: dist/Artbench-windows-x64.zip
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build and run the GNU/Linux package with its own Python
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python tools/build_portable.py --target "$TARGET" --out "dist/Artbench-$TARGET.tar.gz"
+          tar -xzf "dist/Artbench-$TARGET.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/Artbench/Artbench.sh" --no-browser --port 8799 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8799/api/alive |
+            python -c "import json, sys, artbench; r = json.load(sys.stdin); assert r['app'] == 'artbench' and r['version'] == artbench.__version__"
+          curl -fsS http://127.0.0.1:8799/ | grep '<title>Artbench</title>'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Artbench-${{ matrix.target }}
+          path: dist/Artbench-${{ matrix.target }}.tar.gz
+          if-no-files-found: error

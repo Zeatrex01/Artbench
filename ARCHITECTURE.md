@@ -411,7 +411,7 @@ project lock (the page server and an agent's MCP process may look at once); a lo
 | Method, path | Query / body | Returns |
 |---|---|---|
 | GET `/` | | the page |
-| GET `/api/projects` | | [{id, name, error, config_path, mode, github_account}] |
+| GET `/api/projects` | | [{id, name, error, config_path, mode, github_account, godot_root?}] |
 | GET `/api/projects/github` | `project` | {account, active, matches, switch, git_user} (see GitHub account below) |
 | POST `/api/projects/hide_folder` | {project, folder ("Assets/..."), hidden (default true)} | {ok, hidden: the project's `engine_ignore_dump`}; adds or removes the entry, rebuilds the dump, a HIDE or SHOW history line |
 | POST `/api/projects/github` | {project, account ("" clears)} | {ok, account, active, matches, switch, git_user}; 400 for a name GitHub would not accept |
@@ -429,6 +429,7 @@ project lock (the page server and an agent's MCP process may look at once); a lo
 | GET `/api/history` | `project` | last 200 log lines, newest first |
 | GET `/api/graph` | `project` | graph |
 | GET `/api/tasks` | `project` | [task] |
+| GET `/api/audio` | `project`, exact `id` | Project-mode catalog audio, WAV/OGG/MP3 up to 16 MiB. Local, no-store, no autoplay or transcoding. |
 | GET `/api/thumb` | `project`, `path` | PNG; 202 `{state:"pending"}`; 404 `{state:"failed"|"none"}` |
 | GET `/api/meta/snapshot` | `project`, `path` | `{state, snapshot}`; 202 while pending; 404 failed/none |
 | GET `/api/meta/diff` | `project`, `id` | Compare (schema above); HTTP 202 while `state` is pending |
@@ -495,6 +496,23 @@ plus `used_by_count` / `uses_count` and `tasks`; `unused` → `{unreferenced: [.
 `{total, offset, issues}`, paged the same way, and empty while Layout is off; `layout_settings` (project, enabled?, allow_kind?, allow_folder?) → `{enabled, rules, proposed}`: Layout is off until turned on (`layout_enabled`; a project that wrote its own `layout_rules` is on). Turning it on writes rules learned from where the assets are now (`layout.learn`: per kind of model, texture, material, prefab, the two-level folders holding at least 15% of that kind and two of its assets; never the root) when the project has none; turning it off keeps them; allow_kind with allow_folder ('' is the root) adds that folder to the kind's rule. Each change is a LAYOUT history line. The state carries `layout` (the same `{enabled, rules, proposed}`) so the page shows the rules before and after; `graph_neighbors` takes the forms other tools return (`engine:Art/X.png`,
 `Assets/Art/X.png`, `Art/X.png`, or a bare file name when only one file has it: two answer `bad_request`) and caps
 `edges` at 200 with `edges_total` and `truncated`;
+with `direction=impact` (users) or `dependencies` (inputs), the same operation instead runs
+`graph.trace` over the engine dump, using an exact path or engine id. It returns a breadth-first
+walk (1–12 hops, default 1, 64 edges). Check `partial` and `warnings` before interpreting absence.
+The catalog card requests four hops on demand. The web matcher and Python search share
+`catalog.SEARCH_KINDS` and `SEARCH_WORDS` via the light catalog. No persistent index is required.
+
+The browser caches folded paths and tokens by row identity in a WeakMap. Input events replace just
+the result area. Group ordering and sorting precede the 120-row page window. The CSV uses the
+whole filtered list. The 12 optional saved queries per project live in browser storage, independent
+of view filters. Preview jobs use the project and file URL as a key and cancel on project change.
+The encoded preview cache evicts least recently used blobs at 32 MiB or 256 entries.
+
+In the analysis layer, `catalog.query` may call the optional Rust ABI in `native/search.rs`.
+The default is the standard library Python matcher. A trusted absolute `ARTBENCH_SEARCH_LIB`
+path enables batch matching on supported queries after filtering. See [build and fallback rules](native/README.md).
+No changes to persistent schemas or MCP tool names.
+
 `projects` entries carry `mode`. The command line runs the same operations except `engine_report`, `blender_report` and `blender_notes_send`
 (the bridges' doors: neither MCP nor the command line offers them)
 (`python -m artbench call <operation> --project <id> --arg k=v --json-args '{...}' [--compact]`; exit 0 ok,
@@ -678,7 +696,7 @@ Blender add-on (the link, and notes kept in the `.blend`).
 Next, in this order:
 1. A canvas for tasks and for comparing art side by side.
 2. A Blender MCP that works with or without Artbench: the scene, its changes, export templates per project.
-3. More of Godot: a live bridge from the Godot editor (the adapter reads files only for now).
+3. Monitor compatibility of the optional [Godot editor snapshot](godot_addon/README.md) with older editors.
 
 **Marks and export** (what an everyday asset tool has). `mark` op (ids, favorite?, revision?, note?, tags_add?,
 tags_remove?) and `marks` list (filter favorite | revision, tag?, revision first); overview counts them (with
@@ -827,3 +845,20 @@ The host's Artbench is the origin, like a git remote; other artists run their ow
 - The Blender add-on (`blender_addon/artbench_bridge/`): standard library and bpy only, it talks to `/api/v1`; new
   abilities (scene, export templates) are new operations there, never Artbench code inside the add-on.
 - More analyses: a module with `build(cfg, dump, ...)` or `check(cfg, dump)` and one GET route.
+
+
+## Godot and web compatibility
+
+The Godot scanner prefers a resolved UID to a serialized external path. A relative fallback is
+resolved against the referrer. Duplicate UIDs retain distinct path entries and mark the snapshot
+partial. Opaque binary resources, oversized inputs and an unresolved main scene can also cause
+partial scans. Unconfirmed usage becomes unknown and archive plans block it as `unverified`.
+The scene graph follows nested scenes, animation libraries, meshes and atlases and includes audio.
+
+The optional editor plugin requests `GET /api/projects` to match its canonical project folder
+against the Godot-only `godot_root`, then posts an explicit schema 1 snapshot through
+`/api/v1/engine_report`. It has no automatic polling and uses only loopback. No new MCP tools.
+The scene view drops stale responses on project change.
+
+The web export preflight is a separate read-only Python script. It reads standard local files and
+never executes the exported loader. It does not serve a game or modify server headers.

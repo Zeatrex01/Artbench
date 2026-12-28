@@ -103,7 +103,7 @@ class GodotAdapter(EngineAdapter):
 
     def usage(self, dump, asset_id):
         """Used: something references it, it is the main scene, or project.godot names it (an autoload, the icon).
-        Otherwise unreferenced: a path a script builds at run time cannot be seen (check before deleting)."""
+        Absent links are unknown on partial scans. Runtime paths can still evade even a complete text scan."""
         if dump["refs"].get(asset_id) or asset_id in dump.get("build_scenes", ()) or asset_id in dump.get("settings_refs", {}):
             return "used"
-        return "unreferenced"
+        return "unknown" if dump.get("partial") else "unreferenced"

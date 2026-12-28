@@ -18,7 +18,7 @@ export async function archiveFlow(ids) {
   catch (e) { toast(e.message); return; }
   const stays = plan.blocked.map(b => t('arch.blocked.' + b.reason, { name: nameOf(b.path || b.id), n: b.used_by_count || 0, first: nameOf((b.used_by || [])[0]) }));
   if (!plan.archive.length) { toast(t('arch.none') + (stays.length ? ' ' + stays[0] : '')); return; }
-  const items = plan.archive.map(a => (a.warn ? '⚠ ' + t('arch.warn.' + a.warn, { name: nameOf(a.path) }) : nameOf(a.path)) + (a.files.length > 1 ? t('arch.withMeta') : ''))
+  const items = plan.archive.map(a => (a.warn ? '⚠ ' + t('arch.warn.' + a.warn, { name: nameOf(a.path) }) : nameOf(a.path)) + (a.files.length > 1 ? ' (+ ' + a.files.slice(1).map(f => f.slice(a.path.length)).join(', ') + ')' : ''))
     .concat(stays.map(s => t('arch.stays') + ' ' + s));
   const ok = await modal({ title: t('arch.title', { n: plan.archive.length }), body: t('arch.body', { dest: plan.dest }), items, ok: t('arch.ok', { n: plan.archive.length }), danger: true });
   if (!ok) return;

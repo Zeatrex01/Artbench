@@ -44,8 +44,28 @@ görünür, kimlik olarak Godot'un kendi `uid`'i kullanılır; ne neyi kullanıy
 betiklerden (.gd) ve `project.godot`'tan okunur, Godot'un açık olması gerekmez. Başka bir sahnede örneklenen sahne
 "prefab", diğerleri "sahne" olur; ana sahne ve `project.godot`'un andığı her şey (autoload'lar, simge) kullanılıyor
 sayılır. `addons` klasörü yalnızca referans için okunur. Betikte yolu çalışırken kuran bir yükleme görünmez: silmeden
-önce yine bak. Arşivle ve gönderirken varlığın `.import` ve `.uid` dosyaları da onunla gider. Henüz yok: Godot
-editöründen canlı bağlantı.
+önce yine bak. Arşivle ve gönderirken varlığın `.import` ve `.uid` dosyaları da onunla gider. Eksik taramalarda kullanımı doğrulanamayan dosyalar arşivlenemez.
+
+### Godot editörü ve Web
+
+1. Artbench açıkken bağladığın oyun klasörüne `godot_addon/addons/artbench` klasörünü
+   `addons/artbench` olarak kopyala. Bu adım isteğe bağlıdır ve oyun projesine eklenti ekler.
+2. Godot’ta **Project Settings → Plugins** bölümünden Artbench’i etkinleştir.
+3. Kayıtlı bir sahneyi açıp **Project → Tools → Artbench: Send active scene** komutunu çalıştır.
+   Artbench’te **Sahneler** bölümünü yenile. Rapor varsayılan olarak 10 dakika geçerlidir.
+   Her değişiklikten sonra komutu yeniden çalıştır. Aynı proje klasörünü bir kez bağla.
+4. Standart Godot Web çıktısını kontrol etmek için paketin içinden aşağıdaki komutu çalıştır.
+   Yol yerine kendi HTML dosyanı yaz.
+
+```text
+Windows          .\python\python.exe check_godot_web.py "C:\Oyun\web\index.html"
+macOS / Linux    ./python/bin/python3.12 check_godot_web.py "/oyun/web/index.html"
+Kaynak kod       python tools/check_godot_web.py "/oyun/web/index.html"
+```
+
+Denetim dosyaları değiştirmez. Sunucudaki MIME türlerini ve gerekiyorsa COOP/COEP başlıklarını
+ayrıca kontrol et. Artbench yerel bir uygulamadır. Aynı bilgisayarda tarayıcıdan
+`http://127.0.0.1:8765/` adresinde açılabilir. Telefon boyutunda arayüz, uzaktan erişim sağlamaz.
 
 ## Favoriler, revize notları, etiketler, seçip aktarmak
 Bir varlığın kartında **Favori** (yıldız) ve **Revize gelecek** (isteğe bağlı notuyla) var; satırlarda yıldız ve
@@ -108,6 +128,23 @@ sunucusunu dener; her satır tamam / uyarı / başarısız / atlandı. Oyun proj
 komut satırından: `python -m artbench call doctor --project <id>` (MCP'de `artbench_doctor`).
 
 ## Proje modu: oyun projesinin art envanteri (art klasörü olmadan)
+
+Katalogda `kapı açılma sesi` ile `Door_Open.wav` dosyasını, `ahşap sandık doku` ile
+`Wood_Crate.png` dosyasını arayabilirsin. Tür adını dosya adında aramak için tırnak kullan (`"ses"`).
+
+**Galeri** simgesiyle görsel görünüme geç ve kaydırıcıyla kart boyutunu ayarla.
+Arama kutusunun yanındaki yıldız, o proje için bu tarayıcıda 12 sorguya kadar saklar.
+Yalnızca yazdığın metin kaydedilir. Klasör ve tür seçimlerini ayrıca ayarlayabilirsin.
+Büyük sonuçlarda her sayfa 120 dosya gösterir. CSV tüm eşleşmeleri içerir.
+
+Ses dosyasının kartını açıp oynat düğmesini kullan. Tarayıcının desteklediği WAV, OGG ve MP3
+dosyalarını 16 MiB'a kadar yerel olarak dinleyebilirsin. Dosya kendiliğinden çalmaz.
+
+Bir dokuyu seçip **Neleri etkiler?** düğmesine bas. Materyal, prefab ve sahne bağlantılarını
+adım adım görebilirsin. Bir sonuca tıkla ve **Neleri kullanır?** ile ters yönde ilerle.
+Kart en fazla dört adım ve 64 bağlantı gösterir. Koddan yüklenen dosyalar görünmeyebilir.
+Boş liste tek başına dosyanın güvenle silinebileceği anlamına gelmez.
+
 Ekipteki herkes için: Unity projesini kendi bilgisayarında klonlamış olman yeterli. Artbench o klonu okur; projedeki
 art'ı (modeller, dokular, materyaller, prefab'lar, sahneler, animasyonlar, sesler…), onları neyin kullandığını,
 neyin hiçbir yerde kullanılmadığını ve son baktığından beri neyin değiştiğini gösterir. Projeye **hiçbir şey yazmaz**;

@@ -250,6 +250,7 @@ class _Runner:
             pass
         if self.proc.poll() is None:
             self.proc.kill()
+            self.proc.wait()
         for stream in (self.proc.stdin, self.proc.stdout):
             try:
                 stream.close()
@@ -279,7 +280,7 @@ def _run_job(exe, script, src, out, args):
                 _no_runner.add(exe)
                 r = None
         if r is not None:
-            os.makedirs(os.path.dirname(out), exist_ok=True)
+            os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
             tmp = _temp_path(out)
             outcome = r.run(script, src, tmp, args, JOB_TIMEOUT)
             if outcome == "done":
@@ -321,7 +322,7 @@ def _temp_path(out):
 
 
 def _execute(exe, script, src, out, args, timeout):
-    os.makedirs(os.path.dirname(out), exist_ok=True)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     tmp = _temp_path(out)
     try:
         subprocess.run(_command(exe, script, src, tmp, args), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -362,6 +363,10 @@ def _run(idle=IDLE_SECONDS):
             exe = blender(cfg)
             if exe and not os.path.exists(out):                   # run_now may have produced it meanwhile
                 _run_job(exe, script, src, out, args)
+        except OSError:
+            # An unavailable cache directory must not strand the remaining queue.
+            # The missing output is recorded as failed below.
+            pass
         finally:
             with _lock:
                 _running -= 1

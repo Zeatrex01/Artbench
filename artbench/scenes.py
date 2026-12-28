@@ -46,7 +46,7 @@ def _one(cfg, path, entry, graph, match):
         for key, u in reported.items():
             known = graph.assets.get(key)
             found[key] = ((prefix + known["path"]) if known else u["path"], known["kind"] if known else u["kind"])
-            if known and found[key][1] in THROUGH_KINDS:
+            if known and found[key][1] in graph.through:
                 found.update(graph.reach(key))
         uses = [_use(p, k, counts.get(key), match) for key, (p, k) in found.items()]
         return {"path": path, "source": "live", "time": entry.get("time"), "dirty": entry.get("dirty", False),
@@ -61,6 +61,8 @@ class _Graph:
 
     def __init__(self, dump, prefix):
         self.prefix = prefix
+        self.through = THROUGH_KINDS + (("scene", "atlas", "mesh", "animator", "clip") if prefix == "res://" else ())
+        self.kinds = KIND_ORDER + (("scene", "atlas", "audio", "shader", "font", "clip", "animator") if prefix == "res://" else ())
         self.assets = dump["assets"]
         self.guid_of = {a["path"]: g for g, a in self.assets.items()}
         self.out = collections.defaultdict(set)
@@ -80,10 +82,10 @@ class _Graph:
                         continue
                     seen.add(t)
                     a = self.assets[t]
-                    if a["kind"] not in KIND_ORDER:
+                    if a["kind"] not in self.kinds:
                         continue
                     found[t] = (self.prefix + a["path"], a["kind"])
-                    if a["kind"] in THROUGH_KINDS:
+                    if a["kind"] in self.through:
                         nxt.append(t)
             frontier = nxt
             if not frontier:

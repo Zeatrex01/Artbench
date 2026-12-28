@@ -96,11 +96,12 @@ def op_search(args):
     if config.is_project_mode(cfg):
         marked = marks.load(cfg)
         return [_catalog_summary(e, marked) for e in catalog.query(state["catalog"], search=q, limit=limit)["assets"]]
+    match = catalog.matcher(q)
     hits = []
     for group, entries in (("desktop", state["items"]), ("engine_only", state["engine_only"]), ("placeholder", state["placeholders"])):
         for e in entries:
             hay = (e["id"] + " " + e["name"] + " " + (e.get("engine_path") or "")).lower()
-            if q in hay:
+            if match({"path": hay, "kind": e.get("kind") or "model"}):
                 hits.append({"group": group, **_item_summary(e)})
     return hits[:limit]
 
@@ -163,7 +164,24 @@ def op_layout_issues(args):
     return issues
 
 
+def _trace(args):
+    """Only resolve an exact registered path. A basename could point to a different asset."""
+    cfg = _cfg(args["project"])
+    adapter = engines.of(cfg)
+    path = args["path"].replace("\\", "/")
+    if path.startswith("engine:"):
+        path = path[len("engine:"):]
+    elif path.startswith(adapter.prefix):
+        path = path[len(adapter.prefix):]
+    dump = engines.dump(cfg)
+    guid = next((k for k, a in (dump or {}).get("assets", {}).items() if a["path"] == path), None)
+    usage = adapter.usage(dump, guid) if guid is not None else None
+    return graph.trace(dump, path, args.get("direction", "impact"), args.get("hops", 1), usage=usage)
+
+
 def op_graph_neighbors(args):
+    if "direction" in args:
+        return _trace(args)
     cfg = _cfg(args["project"])
     dump = engines.dump(cfg)
     g = graph.build(cfg, dump, scan.scan(cfg)["items"])

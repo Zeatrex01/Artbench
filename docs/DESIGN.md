@@ -8,6 +8,11 @@ are muted and always paired with a shape (filled dot: in use, hollow ring: nothi
 looks: every control, chip and card follows the tokens below. Page copy in English by default with Turkish selectable
 (all of it in `js/i18n.js`), identifiers in English.
 
+The Studio preview keeps the trestle, uses the original graphite and amber palette, and uses a
+checkerboard for transparency. Selecting an asset changes the border, leaving its pixels untouched.
+The catalog remembers list or gallery mode and gallery size. In a long result set, each page
+is capped at 120 rows. Search and export still use the entire filtered set.
+
 ## Files (`artbench/web/`)
 
 ```
@@ -52,9 +57,9 @@ The server serves these as static files; `index.html` loads `js/app.js` as an ES
 | accent / accent2 / accent-soft | #e8a33d / #f0b75e / rgba(232,163,61,.13) | the selection only (rows, tiles, figure), the opening's mark |
 | ok / warn / bad / info / violet | #8fbf7a / #d98c52 / #e0705f / #79a6dc / #a993d9 | status shapes, kinds; never a filled pill |
 | `*-line`, `*-ink`, `*-glow`, `focus-ring`, `glass`, `scrim`, `shadow-side`, `shimmer`, `text-strong` | fixed strengths of the colours above | borders, text on tinted surfaces, overlays; app.css has no raw colour values |
-| font | IBM Plex Sans (UI) and IBM Plex Mono (paths, numbers), Google Fonts, system fallbacks; Archivo (wide, 660) only for the wordmark in the opening | |
+| font | IBM Plex Sans (UI) and IBM Plex Mono (paths, numbers), locally installed fonts with system fallbacks; Archivo (wide, 660) only for the wordmark in the opening | |
 | type scale | 11 / 12 / 13 / 14 / 16 / 20 / 22 | labels / meta / body / names / titles / stats |
-| radius | 2 controls, 3 cards, 4 panels; no pills | |
+| radius | 6 controls, 9 cards, 12 panels | |
 | spacing | 4 / 8 / 12 / 16 / 20 / 24 | |
 | motion | 100 ms ease; nothing lifts on hover; slide-in 140 ms | |
 | opening | 3.5 s and a 0.36 s wipe upward: a pencil draws the mark (the A's two legs and bar, then the board) and is then lifted, turned level and dropped onto the board, which gives under it; the name rises with a little spring. Simulated, not keyframed (`makeMotion` in `launch.js`): the lead follows the hand on springs (late, a little past a line's end), the body leans with the stroke, a lifted pencil grows and casts a shadow, the drop falls under gravity and rocks level. None under reduced motion; never blocks clicks | |
@@ -67,7 +72,7 @@ animator bad, data muted.
 
 ## Layout
 
-- **Sidebar 240px**: brand (the Trestle mark, amber, + "Artbench"), project pill (select), Connect a project, nav with
+- **Sidebar 224px**: brand (the Trestle mark, amber, + "Artbench"), project pill (select), Connect a project, nav with
   icons and counts. Tasks comes first: people keep Artbench open beside their AI tools and look at the board most.
   Art mode: Tasks, Library, Engine only, Changes, Scenes, then under **More** Placeholders, Layout, Graph, Blender
   sources, History, Unsorted (when >0). Project mode: Tasks, Art catalog, Unused, Changes, Scenes, then under More
@@ -115,7 +120,7 @@ animator bad, data muted.
   sets it (15 s by default); behind other windows (kept open for AI tools) the light look every 30 s and a rescan at
   most once a minute; never while minimised. Coming back to the window rescans at once.
 - **Main**: topbar (view title + count, search with `/` hint, grid/list toggle, refresh), scrolling view.
-- **Inspector 380px**: appears when something is selected, slides in; overlays below 1250px.
+- **Inspector 352px**: appears when something is selected, slides in; overlays below 1250px.
 - **Projects screen**: a full-screen hub, shown on first run, from the sidebar's **Connect a project** button (under the
   project pill) or the pill's Manage entry. Connecting comes first: the Unity project folder in a large pick area, two
   plain tiles (Game project only / Game project + art folder), the name, Connect; linking an existing art folder folds

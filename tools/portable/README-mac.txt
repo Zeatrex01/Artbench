@@ -1,7 +1,7 @@
 Artbench {version} for macOS ({chip})
 The art side of your game, in one place.
 
-Artbench reads your Unity project, and the art folder you keep beside it if you have one: what each asset is, what
+Artbench reads your Unity or Godot 4 project, and the art folder you keep beside it if you have one: what each asset is, what
 uses it, what nothing uses, and what changed since you last looked. It runs on this Mac only.
 
 -- START -------------------------------------------------------------------------------------------------------------
@@ -11,16 +11,17 @@ uses it, what nothing uses, and what changed since you last looked. It runs on t
    Artbench.command, choose Open, then Open again. After that a double-click is enough.
    Artbench opens in a window of its own (Google Chrome or Microsoft Edge draws it; without either, a tab opens in
    your browser). Closing the window stops Artbench. The Terminal window that opens with it can stay in the back.
-3. In the window: Projects, then "Game project only" (just your Unity project) or "Game project + art folder"
+3. In the window: Projects, then "Game project only" (the Unity or Godot project) or "Game project + art folder"
    (your FBX, Blender and texture folder beside the game). Pick the folder; Artbench reads it.
 
 A launcher on the desktop: double-click CreateShortcut.command once.
 Python is inside this folder (python/); there is nothing to install. This build is for {chip_long}.
-Artbench writes nothing into your Unity project on its own. Moving a model into the game or back always shows you a
+Artbench writes nothing into your game project on its own. Moving a model into the game or back always shows you a
 plan first and waits for your OK; a replaced file goes to an _Archive folder, nothing is deleted.
 
 -- OPTIONAL ----------------------------------------------------------------------------------------------------------
 
+Godot users can optionally install the editor plug-in from godot_addon/addons/artbench.
 Blender 4.2 or newer: model previews, triangle counts and what changed inside a model. Artbench finds Blender in
   Applications by itself.
 The Blender add-on (notes pinned to models, kept in the .blend): in Blender, Settings > Get Extensions > the menu at
@@ -37,3 +38,8 @@ To remove Artbench, delete this folder. Nothing else was installed.
 
 Free to use, to change and to share for your own work, with credit ("Artbench by Zeatrex01"). Not for sale: if
 someone charged you for Artbench, it was sold against its licence. Licence: LICENSE.txt and NOTICE.txt.
+
+Godot 4 (optional)
+See godot_addon/README.md for the active-scene plugin.
+Check local Web export files from the Artbench folder with
+./python/bin/python3.12 check_godot_web.py "path/to/index.html"

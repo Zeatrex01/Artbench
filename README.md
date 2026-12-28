@@ -6,7 +6,11 @@
 
 ### ⬇ [Download Artbench for Windows](https://github.com/Zeatrex01/Artbench/releases/latest/download/Artbench-windows-x64.zip)
 
-Unzip it anywhere and double-click `Artbench.bat`: Python is inside, nothing to install. ·
+[GNU/Linux x64](https://github.com/Zeatrex01/Artbench/releases/latest/download/Artbench-linux-x64.tar.gz) · [GNU/Linux ARM64](https://github.com/Zeatrex01/Artbench/releases/latest/download/Artbench-linux-arm64.tar.gz)
+
+Extract the archive outside your game project. Run `Artbench.bat` on Windows or `./Artbench.sh` on GNU/Linux with glibc.
+Python is included. Artbench starts in English. You can select Turkish in the app.
+
 [artbench.malik3d.page](https://artbench.malik3d.page/) · [all releases](../../releases)
 
 > The green **Code → Download ZIP** button gives the source code, which needs Python 3.11+. To use Artbench, take the
@@ -16,7 +20,7 @@ Unzip it anywhere and double-click `Artbench.bat`: Python is inside, nothing to 
 ![License: Apache-2.0 with Commons Clause](https://img.shields.io/badge/license-Apache--2.0%20%2B%20Commons%20Clause-e8a33d)
 ![Python 3.11+, standard library only](https://img.shields.io/badge/python-3.11%2B%20%C2%B7%20no%20dependencies-e8a33d)
 
-Artbench reads your Unity project, and the art folder you keep beside it if you have one, and answers the questions
+Artbench reads your Unity or Godot 4 project, and the art folder you keep beside it if you have one, and answers the questions
 an artist asks every day:
 
 - *Which of these textures does nothing use?*
@@ -24,7 +28,7 @@ an artist asks every day:
 - *What changed after that pull?*
 - *Is the model in the game the one on my desktop?*
 
-It runs on your computer, reads the project's own text files without Unity running, and writes nothing into the
+It runs on your computer, reads the project's own text files without the editor running, and writes nothing into the
 game unless you ask it to, file by file, with a plan you confirm first. Your AI tool (Claude Code, Gemini CLI,
 Codex) gets the same answers over MCP.
 
@@ -149,7 +153,18 @@ Scripts, and agents without MCP, use the command line; every answer is JSON:
 ```bash
 python -m artbench ops                                     # the operations and their arguments
 python -m artbench call search --project demo --arg query=crate --compact
+python -m artbench call graph_neighbors --project demo --arg path=engine:Art/Crate.png --arg direction=impact --arg hops=4
 ```
+
+In the project catalog, try `door open audio` to find `Door_Open.wav`. Search also supports Turkish synonyms.
+Switch to the gallery and drag the preview size slider. The star beside search saves up to
+12 query strings per project in this browser. Filters are separate. Each page shows up to
+120 results and CSV includes all matches. Open an audio card to audition browser-supported
+WAV, OGG and MP3 files up to 16 MiB. [Optional Rust search](native/README.md) accelerates
+eligible local API, CLI and MCP queries.
+
+Select an asset to trace its users or dependencies. Follow a result to inspect the next asset.
+A partial trace cannot rule out other users, especially files loaded dynamically.
 
 ## The rule
 
@@ -165,7 +180,11 @@ No file is silently overwritten, on either side:
 Works today with Unity and Godot 4 (read from the project's files, no editor needed), on Windows, Linux and macOS. Next, in this order:
 1. A canvas for tasks and for comparing art side by side.
 2. A Blender MCP that works with or without Artbench: the scene, its changes, export templates per project.
-3. A live link to the Godot editor.
+
+For the optional **Godot editor snapshot**, see [installation and limits](godot_addon/README.md).
+Use `python tools/check_godot_web.py path/to/index.html` to check local files of a standard Godot Web export.
+Portable folders carry the checker at their root. For GNU/Linux extract the matching archive and run
+`./Artbench.sh` or `./Artbench.sh --no-browser` then open http://127.0.0.1:8765/ locally.
 
 The team side comes after those. The roadmap is in [`ARCHITECTURE.md`](ARCHITECTURE.md#roadmap).
 

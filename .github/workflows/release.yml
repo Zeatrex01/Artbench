@@ -1,17 +1,12 @@
-# A version tag publishes the Windows download: push a tag named v<version> (the version in artbench/__init__.py, e.g.
-# v0.1.0) and this builds the portable folder on Windows, starts it with its own Python, asks it whether it answers,
-# and only then creates the GitHub Release with the zip and the Blender add-on attached. The zip goes up twice: with
-# its version, and as Artbench-windows-x64.zip, so .../releases/latest/download/Artbench-windows-x64.zip (the README's
-# and the page's lasting link) always fetches the newest. Not a pre-release: GitHub's "latest" skips those.
-#   git tag v0.1.2 && git push origin v0.1.2
+# Only an explicitly pushed, matching stable version tag can publish. Exclude RC tags.
 name: release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v*-*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   windows:
@@ -26,15 +21,15 @@ jobs:
         shell: pwsh
         run: |
           $version = python -c "import artbench; print(artbench.__version__)"
-          if ("v$version" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} but artbench.__version__ is $version" }
+          if ($version -notmatch '^[0-9]+[.][0-9]+[.][0-9]+$' -or "v$version" -ne $env:GITHUB_REF_NAME) { throw "Requires a matching stable release tag" }
       - name: Build the portable folder and the add-on
         run: |
-          python tools/build_portable.py
+          python tools/build_portable.py --out dist/Artbench-windows-x64.zip
           python -m artbench addon dist/artbench_bridge.zip
       - name: Start it with its own Python and ask it
         shell: pwsh
         run: |
-          $zip = Get-ChildItem dist/Artbench-*-windows-x64.zip | Select-Object -First 1
+          $zip = Get-ChildItem dist/Artbench-windows-x64.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath "$env:RUNNER_TEMP/p"
           $app = "$env:RUNNER_TEMP/p/Artbench"
           $p = Start-Process -FilePath "$app/python/python.exe" -ArgumentList "-m", "artbench", "--no-browser", "--port", "8799" -WorkingDirectory $app -PassThru
@@ -45,12 +40,69 @@ jobs:
           }
           Stop-Process -Id $p.Id -Force
           if (-not $answer -or $answer.app -ne "artbench") { throw "the portable Artbench did not answer" }
-      - name: Publish the release
-        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Artbench-windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
+
+  linux:
+    strategy:
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build and run the GNU/Linux package with its own Python
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          python tools/build_portable.py --target "$TARGET" --out "dist/Artbench-$TARGET.tar.gz"
+          tar -xzf "dist/Artbench-$TARGET.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/Artbench/Artbench.sh" --no-browser --port 8799 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8799/api/alive |
+            python -c "import json, sys, artbench; r = json.load(sys.stdin); assert r['app'] == 'artbench' and r['version'] == artbench.__version__"
+          curl -fsS http://127.0.0.1:8799/ | grep '<title>Artbench</title>'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Artbench-${{ matrix.target }}
+          path: dist/Artbench-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, linux]
+    if: github.repository == 'Zeatrex01/Artbench'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Artbench-*
+          merge-multiple: true
+          path: downloads
+      - name: Attach verified packages and checksums to the tagged release
         env:
           GH_TOKEN: ${{ github.token }}
+        working-directory: downloads
         run: |
-          $zip = (Get-ChildItem dist/Artbench-*-windows-x64.zip | Select-Object -First 1).FullName
-          $notes = "Windows: download $((Split-Path $zip -Leaf)), unzip it anywhere (not inside a game project) and double-click Artbench.bat. Python is inside; nothing to install. The Blender add-on is inside the folder too, and attached here on its own (Blender 4.2+: Edit > Preferences > Get Extensions > Install from Disk)."
-          Copy-Item $zip dist/Artbench-windows-x64.zip             # the same file under a name that never changes
-          gh release create "${{ github.ref_name }}" $zip dist/Artbench-windows-x64.zip dist/artbench_bridge.zip --title "Artbench ${{ github.ref_name }}" --notes $notes
+          set -euo pipefail
+          for name in Artbench-windows-x64.zip Artbench-linux-x64.tar.gz Artbench-linux-arm64.tar.gz; do
+            test -s "$name"
+            cp "$name" "Artbench-${GITHUB_REF_NAME#v}-${name#Artbench-}"
+          done
+          test -s artbench_bridge.zip
+          sha256sum *.zip *.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Artbench $GITHUB_REF_NAME" --generate-notes *.zip *.tar.gz SHA256SUMS
